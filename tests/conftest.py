@@ -31,7 +31,6 @@ def mock_client(credentials):
     client = AsyncMock()
     client.credentials = credentials
     client.login.return_value = credentials
-    client.get_favorites.return_value = []
     with (
         patch("custom_components.calm.CalmClient", return_value=client),
         patch("custom_components.calm.config_flow.CalmClient", return_value=client),

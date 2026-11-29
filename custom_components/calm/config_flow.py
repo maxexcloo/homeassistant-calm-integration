@@ -9,7 +9,7 @@ from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.helpers.httpx_client import get_async_client
 from httpx import HTTPError
 
-from .const import CONF_CREDENTIALS, DOMAIN
+from .const import CONF_CREDENTIALS, DOMAIN, HOME_FEED
 
 SCHEMA = vol.Schema({vol.Required(CONF_EMAIL): str, vol.Required(CONF_PASSWORD): str})
 
@@ -25,7 +25,7 @@ class CalmConfigFlow(ConfigFlow, domain=DOMAIN):
         credentials = await client.login(
             user_input[CONF_EMAIL], user_input[CONF_PASSWORD]
         )
-        await client.get_favorites()
+        await client.get_category_feed(HOME_FEED)
         # The ID token comes directly from Calm over TLS, not from user input.
         subject = jwt.decode(credentials.id_token, options={"verify_signature": False})[
             "sub"

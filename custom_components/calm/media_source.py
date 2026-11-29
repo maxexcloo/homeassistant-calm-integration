@@ -4,7 +4,7 @@ import asyncio
 
 from calm_client import is_available
 from calm_client.exceptions import CalmAPIError, CalmAuthError
-from homeassistant.components.media_player import BrowseError, MediaClass, MediaType
+from homeassistant.components.media_player import BrowseError, MediaClass
 from homeassistant.components.media_source import (
     BrowseMediaSource,
     MediaSource,
@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant
 from httpx import HTTPError
 
 from . import CalmConfigEntry, async_store_credentials
-from .const import DOMAIN
+from .const import DOMAIN, HOME_FEED
 
 DAILY_MEDIA_ID = "daily"
 
@@ -54,7 +54,7 @@ class CalmMediaSource(MediaSource):
                     domain=DOMAIN,
                     identifier=DAILY_MEDIA_ID,
                     media_class=MediaClass.TRACK,
-                    media_content_type=MediaType.MUSIC,
+                    media_content_type="audio/mp4",
                     title="Daily Calm",
                     can_play=True,
                     can_expand=False,
@@ -71,10 +71,12 @@ class CalmMediaSource(MediaSource):
             if not entries:
                 raise Unresolvable("Set up Calm before playing Daily Calm")
             entry: CalmConfigEntry = entries[0]
-            previous_data = entry.data
-            client = entry.runtime_data
+            runtime = entry.runtime_data
+            if not runtime.is_current(entry):
+                raise Unresolvable("Calm sign-in is being updated. Try again")
+            client = runtime.client
             try:
-                feed = await client.get_category_feed("home")
+                feed = await client.get_category_feed(HOME_FEED)
                 daily = next(
                     (
                         guide
@@ -97,9 +99,11 @@ class CalmMediaSource(MediaSource):
                     raise Unresolvable("Daily Calm has no playable audio")
                 return PlayMedia(asset.url, asset.content_type)
             except CalmAuthError:
+                if not runtime.is_current(entry):
+                    raise Unresolvable("Calm sign-in was updated. Try again") from None
                 entry.async_start_reauth(self.hass)
                 raise Unresolvable("Sign in to Calm again") from None
             except CalmAPIError, HTTPError, TimeoutError:
                 raise Unresolvable("Unable to connect to Calm") from None
             finally:
-                async_store_credentials(self.hass, entry, previous_data)
+                async_store_credentials(self.hass, entry, runtime)

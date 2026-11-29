@@ -29,6 +29,7 @@ async def test_user(hass, mock_client):
         CONF_CREDENTIALS: mock_client.credentials.model_dump(mode="json")
     }
     assert "password" not in result["data"]
+    assert mock_client.get_category_feed.await_count == 2
 
 
 @pytest.mark.parametrize(
@@ -83,19 +84,25 @@ async def test_reauth(hass, mock_client, config_entry, same_account, loaded):
     )
 
 
-async def test_reauth_during_playback(hass, mock_client, config_entry):
-    """Keep the new sign-in when a playback request finishes during reload."""
+@pytest.mark.parametrize("playback_started_before_reauth", [True, False])
+async def test_reauth_during_playback(
+    hass, mock_client, config_entry, playback_started_before_reauth
+):
+    """Keep the new sign-in when playback overlaps reload."""
 
-    async def reauth_before_feed_returns(_category):
+    async def reauth():
         result = await config_entry.start_reauth_flow(hass)
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], USER_INPUT
         )
         assert result["reason"] == "reauth_successful"
-        raise CalmAPIError()
 
-    mock_client.get_category_feed.side_effect = reauth_before_feed_returns
+    async def reauth_before_feed_returns(_category):
+        await reauth()
+        raise CalmAuthError()
+
     assert await hass.config_entries.async_setup(config_entry.entry_id)
+    mock_client.get_category_feed.reset_mock()
     replacement = mock_client.credentials.model_copy(
         update={"token": "replacement-access"}
     )
@@ -111,9 +118,17 @@ async def test_reauth_during_playback(hass, mock_client, config_entry):
         ),
     ):
         async with config_entry.setup_lock:
-            with pytest.raises(Unresolvable, match="Unable to connect"):
+            if playback_started_before_reauth:
+                mock_client.get_category_feed.side_effect = reauth_before_feed_returns
+            else:
+                await reauth()
+            with pytest.raises(Unresolvable, match="Calm sign-in"):
                 await async_resolve_media(
                     hass, "media-source://calm/daily", target_media_player=None
                 )
+            assert mock_client.get_category_feed.await_count == int(
+                playback_started_before_reauth
+            )
+            assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
         await hass.async_block_till_done()
     assert config_entry.data[CONF_CREDENTIALS]["token"] == "replacement-access"
