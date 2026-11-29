@@ -26,9 +26,9 @@ async def test_setup_unload(hass, respx_mock, config_entry):
             "expires_in": 3600,
         },
     )
-    favorites = respx_mock.get(
-        "https://www.calm.com/webapi/authproxy/packs/class/faves-hydrated"
-    ).respond(200, json={})
+    home_feed = respx_mock.get(
+        "https://www.calm.com/webapi/authproxy/packs/feeds/home"
+    ).respond(200, json={"packs": []})
     async with httpx.AsyncClient() as client:
         with patch("custom_components.calm.get_async_client", return_value=client):
             assert await hass.config_entries.async_setup(config_entry.entry_id)
@@ -37,7 +37,7 @@ async def test_setup_unload(hass, respx_mock, config_entry):
             assert stored["refresh_token"] == "new-refresh"
             assert stored["session_token"] == "synthetic-session"
             assert stored["device_id"] == saved["device_id"]
-            assert favorites.calls.last.request.headers["Cookie"] == (
+            assert home_feed.calls.last.request.headers["Cookie"] == (
                 "calm-user-token=synthetic-session"
             )
             assert await hass.config_entries.async_unload(config_entry.entry_id)
@@ -53,7 +53,7 @@ async def test_setup_unload(hass, respx_mock, config_entry):
 )
 async def test_setup_errors(hass, mock_client, config_entry, error, expected):
     """Request reauthentication for expired sessions and retry API outages."""
-    mock_client.get_favorites.side_effect = error
+    mock_client.get_category_feed.side_effect = error
     assert not await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     assert config_entry.state is expected

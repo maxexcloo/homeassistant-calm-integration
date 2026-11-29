@@ -1,6 +1,7 @@
 """Set up Calm."""
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from calm_client import CalmClient, Credentials
 from calm_client.exceptions import CalmAPIError, CalmAuthError
@@ -10,23 +11,37 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.httpx_client import get_async_client
 from httpx import HTTPError
 
-from .const import CONF_CREDENTIALS
+from .const import CONF_CREDENTIALS, HOME_FEED
 
-type CalmConfigEntry = ConfigEntry[CalmClient]
+
+@dataclass
+class CalmRuntimeData:
+    """A client and the entry data it was built from."""
+
+    client: CalmClient
+    entry_data: Mapping[str, object]
+
+    def is_current(self, entry: CalmConfigEntry) -> bool:
+        """Check whether this client still owns the entry's credentials."""
+        return self is entry.runtime_data and self.entry_data is entry.data
+
+
+type CalmConfigEntry = ConfigEntry[CalmRuntimeData]
 
 
 @callback
 def async_store_credentials(
-    hass: HomeAssistant, entry: CalmConfigEntry, previous_data: Mapping[str, object]
+    hass: HomeAssistant, entry: CalmConfigEntry, runtime: CalmRuntimeData
 ) -> None:
     """Persist rotated tokens only while the entry still uses the original sign-in."""
-    if entry.data is not previous_data:
+    if not runtime.is_current(entry):
         return
-    credentials = entry.runtime_data.credentials.model_dump(mode="json")
+    credentials = runtime.client.credentials.model_dump(mode="json")
     if credentials != entry.data[CONF_CREDENTIALS]:
         hass.config_entries.async_update_entry(
             entry, data={**entry.data, CONF_CREDENTIALS: credentials}
         )
+        runtime.entry_data = entry.data
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CalmConfigEntry) -> bool:
@@ -36,15 +51,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: CalmConfigEntry) -> bool
         Credentials.model_validate(previous_data[CONF_CREDENTIALS]),
         client=get_async_client(hass),
     )
-    entry.runtime_data = client
+    runtime = entry.runtime_data = CalmRuntimeData(client, previous_data)
     try:
-        await client.get_favorites()
+        await client.get_category_feed(HOME_FEED)
     except CalmAuthError:
         raise ConfigEntryAuthFailed("Calm sign-in has expired") from None
     except CalmAPIError, HTTPError, TimeoutError:
         raise ConfigEntryNotReady("Unable to connect to Calm") from None
     finally:
-        async_store_credentials(hass, entry, previous_data)
+        async_store_credentials(hass, entry, runtime)
     return True
 
 

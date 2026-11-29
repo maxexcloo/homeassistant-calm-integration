@@ -5,7 +5,11 @@ from types import SimpleNamespace
 import pytest
 from calm_client.exceptions import CalmAuthError
 from calm_client.models import FeedResponse, Guide, Program
-from homeassistant.components.media_source import Unresolvable, async_resolve_media
+from homeassistant.components.media_source import (
+    Unresolvable,
+    async_browse_media,
+    async_resolve_media,
+)
 
 from custom_components.calm.const import CONF_CREDENTIALS
 from custom_components.calm.media_source import async_get_media_source
@@ -59,9 +63,13 @@ async def source(hass, mock_client, config_entry):
     return await async_get_media_source(hass)
 
 
-async def test_browse(source):
-    """Expose a reusable daily selection through the native media picker."""
-    root = await source.async_browse_media(SimpleNamespace(identifier=""))
+async def test_browse(hass, source):
+    """Keep the reusable daily selection in an audio-only media picker."""
+    root = await async_browse_media(
+        hass,
+        "media-source://calm",
+        content_filter=lambda item: item.media_content_type.startswith("audio/"),
+    )
     assert root.children[0].media_content_id == "media-source://calm/daily"
     assert root.children[0].can_play
 
