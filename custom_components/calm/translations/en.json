@@ -1,7 +1,6 @@
 {
   "config": {
     "abort": {
-      "reauth_successful": "Calm sign-in was updated.",
       "unique_id_mismatch": "Sign in with the same Calm account as before."
     },
     "error": {
