@@ -4,13 +4,15 @@ from unittest.mock import patch
 
 import httpx
 import pytest
+import respx
 from calm_client.exceptions import CalmAPIError, CalmAuthError
 from homeassistant.config_entries import ConfigEntryState
 
 from custom_components.calm.const import CONF_CREDENTIALS
 
 
-async def test_setup_unload(hass, respx_mock, config_entry):
+@respx.mock
+async def test_setup_unload(hass, config_entry):
     """Persist actual token rotation while keeping the session and device ID."""
     saved = {
         **config_entry.data[CONF_CREDENTIALS],
@@ -18,7 +20,7 @@ async def test_setup_unload(hass, respx_mock, config_entry):
         "session_token": "synthetic-session",
     }
     hass.config_entries.async_update_entry(config_entry, data={CONF_CREDENTIALS: saved})
-    respx_mock.post("https://oneid.calm.com/oauth/token").respond(
+    respx.post("https://oneid.calm.com/oauth/token").respond(
         200,
         json={
             "access_token": "new-access",
@@ -26,7 +28,7 @@ async def test_setup_unload(hass, respx_mock, config_entry):
             "expires_in": 3600,
         },
     )
-    home_feed = respx_mock.get(
+    home_feed = respx.get(
         "https://www.calm.com/webapi/authproxy/packs/feeds/home"
     ).respond(200, json={"packs": []})
     async with httpx.AsyncClient() as client:

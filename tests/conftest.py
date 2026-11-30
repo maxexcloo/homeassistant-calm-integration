@@ -5,14 +5,9 @@ from unittest.mock import AsyncMock, patch
 import jwt
 import pytest
 from calm_client import Credentials
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.calm.const import CONF_CREDENTIALS, DOMAIN
-
-
-@pytest.fixture(autouse=True)
-def custom_integrations(enable_custom_integrations):
-    """Allow Home Assistant to load this custom integration."""
 
 
 @pytest.fixture
