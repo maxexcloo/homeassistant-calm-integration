@@ -1,7 +1,5 @@
 """Test current-day resolution and account access controls."""
 
-from types import SimpleNamespace
-
 import pytest
 from calm_client.exceptions import CalmAuthError
 from calm_client.models import FeedResponse, Guide, Program
@@ -12,7 +10,8 @@ from homeassistant.components.media_source import (
 )
 
 from custom_components.calm.const import CONF_CREDENTIALS
-from custom_components.calm.media_source import async_get_media_source
+
+DAILY_URI = "media-source://calm/daily"
 
 
 def daily_feed(guide_id="today", unlocked=True):
@@ -40,7 +39,7 @@ def daily_feed(guide_id="today", unlocked=True):
 
 
 @pytest.fixture
-async def source(hass, mock_client, config_entry):
+async def loaded_calm(hass, mock_client, config_entry):
     """Load Calm with a playable daily session."""
     mock_client.get_category_feed.return_value = daily_feed()
     mock_client.get_guide.return_value = (
@@ -60,10 +59,9 @@ async def source(hass, mock_client, config_entry):
         Program(id="daily-program", title="Daily Calm", is_unlocked=True),
     )
     assert await hass.config_entries.async_setup(config_entry.entry_id)
-    return await async_get_media_source(hass)
 
 
-async def test_browse(hass, source):
+async def test_browse(hass, loaded_calm):
     """Keep the reusable daily selection in an audio-only media picker."""
     root = await async_browse_media(
         hass,
@@ -74,10 +72,10 @@ async def test_browse(hass, source):
     assert root.children[0].can_play
 
 
-async def test_current_daily(source, hass, mock_client, config_entry):
+async def test_current_daily(loaded_calm, hass, mock_client, config_entry):
     """Resolve fresh guide IDs rather than retaining yesterday's selection."""
     result = await async_resolve_media(
-        hass, "media-source://calm/daily", target_media_player="media_player.speaker"
+        hass, DAILY_URI, target_media_player="media_player.speaker"
     )
     assert result.url == "https://example.com/daily.m4a"
     assert result.mime_type == "audio/mp4"
@@ -88,7 +86,7 @@ async def test_current_daily(source, hass, mock_client, config_entry):
     asset = mock_client.get_guide.return_value[0].assets[0]
     asset.url = "https://example.com/next-daily.m4a"
     result = await async_resolve_media(
-        hass, "media-source://calm/daily", target_media_player="media_player.speaker"
+        hass, DAILY_URI, target_media_player="media_player.speaker"
     )
     assert result.url == "https://example.com/next-daily.m4a"
     mock_client.get_guide.assert_awaited_with("tomorrow")
@@ -97,18 +95,18 @@ async def test_current_daily(source, hass, mock_client, config_entry):
     )
 
 
-async def test_missing_daily(source, mock_client):
+async def test_missing_daily(loaded_calm, hass, mock_client):
     """Refuse playback when today's row is missing, even if older guides exist."""
     feed = daily_feed()
     feed.packs.pop()
     mock_client.get_category_feed.return_value = feed
     with pytest.raises(Unresolvable, match="not available"):
-        await source.async_resolve_media(SimpleNamespace(identifier="daily"))
+        await async_resolve_media(hass, DAILY_URI, target_media_player=None)
     mock_client.get_guide.assert_not_awaited()
 
 
 @pytest.mark.parametrize("locked_at", ["feed", "guide"])
-async def test_locked_daily(source, mock_client, locked_at):
+async def test_locked_daily(loaded_calm, hass, mock_client, locked_at):
     """Check entitlement both before and after resolving the selected guide."""
     if locked_at == "feed":
         mock_client.get_category_feed.return_value = daily_feed(unlocked=False)
@@ -117,21 +115,21 @@ async def test_locked_daily(source, mock_client, locked_at):
         guide.is_unlocked = False
         program.is_unlocked = False
     with pytest.raises(Unresolvable, match="locked"):
-        await source.async_resolve_media(SimpleNamespace(identifier="daily"))
+        await async_resolve_media(hass, DAILY_URI, target_media_player=None)
 
 
-async def test_no_audio(source, mock_client):
+async def test_no_audio(loaded_calm, hass, mock_client):
     """Do not hand a non-audio asset to the speaker."""
     guide, _ = mock_client.get_guide.return_value
     guide.assets = []
     with pytest.raises(Unresolvable, match="no playable audio"):
-        await source.async_resolve_media(SimpleNamespace(identifier="daily"))
+        await async_resolve_media(hass, DAILY_URI, target_media_player=None)
 
 
-async def test_expired_session(source, hass, mock_client):
+async def test_expired_session(loaded_calm, hass, mock_client):
     """Open reauthentication when a session expires during playback."""
     mock_client.get_category_feed.side_effect = CalmAuthError()
     with pytest.raises(Unresolvable, match="Sign in"):
-        await source.async_resolve_media(SimpleNamespace(identifier="daily"))
+        await async_resolve_media(hass, DAILY_URI, target_media_player=None)
     await hass.async_block_till_done()
     assert hass.config_entries.flow.async_progress_by_handler("calm")
