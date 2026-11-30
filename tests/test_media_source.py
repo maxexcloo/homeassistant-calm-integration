@@ -76,7 +76,6 @@ async def test_browse(hass, source):
 
 async def test_current_daily(source, hass, mock_client, config_entry):
     """Resolve fresh guide IDs rather than retaining yesterday's selection."""
-    item = SimpleNamespace(identifier="daily")
     result = await async_resolve_media(
         hass, "media-source://calm/daily", target_media_player="media_player.speaker"
     )
@@ -86,7 +85,12 @@ async def test_current_daily(source, hass, mock_client, config_entry):
 
     mock_client.get_category_feed.return_value = daily_feed("tomorrow")
     mock_client.credentials.refresh_token = "rotated-during-playback"
-    await source.async_resolve_media(item)
+    asset = mock_client.get_guide.return_value[0].assets[0]
+    asset.url = "https://example.com/next-daily.m4a"
+    result = await async_resolve_media(
+        hass, "media-source://calm/daily", target_media_player="media_player.speaker"
+    )
+    assert result.url == "https://example.com/next-daily.m4a"
     mock_client.get_guide.assert_awaited_with("tomorrow")
     assert config_entry.data[CONF_CREDENTIALS]["refresh_token"] == (
         "rotated-during-playback"
