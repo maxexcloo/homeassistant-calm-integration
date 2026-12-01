@@ -67,12 +67,10 @@ class CalmConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 data = await self._async_login(user_input)
-            except CalmAuthError:
+            except CalmAuthError, jwt.InvalidTokenError, KeyError, TypeError:
                 errors["base"] = "invalid_auth"
             except CalmAPIError, HTTPError, TimeoutError:
                 errors["base"] = "cannot_connect"
-            except jwt.InvalidTokenError, KeyError, TypeError:
-                errors["base"] = "invalid_auth"
             else:
                 if step_id == "reauth_confirm":
                     self._abort_if_unique_id_mismatch()
