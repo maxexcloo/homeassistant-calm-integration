@@ -24,8 +24,8 @@ In an automation's **Play Media** action, select your speaker and choose
 **Calm → Daily Calm** in the media browser. The saved media identifier
 `media-source://calm/daily` resolves the current session each time it is played.
 
-The speaker must be able to fetch Calm's audio URL directly. Live account
-authentication and speaker playback have not yet been verified.
+The speaker must be able to fetch Calm's audio URL directly. Speaker
+playback has not yet been verified.
 
 ## Development
 

@@ -68,7 +68,7 @@ async def test_browse(hass, loaded_calm):
         "media-source://calm",
         content_filter=lambda item: item.media_content_type.startswith("audio/"),
     )
-    assert root.children[0].media_content_id == "media-source://calm/daily"
+    assert root.children[0].media_content_id == DAILY_URI
     assert root.children[0].can_play
 
 
