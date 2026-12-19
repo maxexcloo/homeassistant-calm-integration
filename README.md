@@ -8,8 +8,8 @@ session. This unofficial integration uses Calm's undocumented web API.
 
 ## Installation
 
-Add this repository as a custom integration repository in HACS (Marketplace),
-download **Calm**, and restart Home Assistant.
+Add this repository as a custom integration repository in HACS, download
+**Calm**, and restart Home Assistant.
 
 For manual installation, copy `custom_components/calm/` into your Home Assistant
 `config/custom_components/` directory and restart.
@@ -17,8 +17,8 @@ For manual installation, copy `custom_components/calm/` into your Home Assistant
 ## Configuration
 
 Open **Settings → Devices & Services → Add Integration**, search for **Calm**,
-and enter your Calm email address and password. Sign-in uses Calm's email and
-password authentication; social sign-in is not supported.
+and enter your Calm email address and password (social sign-in is not
+supported).
 
 In an automation's **Play Media** action, select your speaker and choose
 **Calm → Daily Calm** in the media browser. The saved media identifier
