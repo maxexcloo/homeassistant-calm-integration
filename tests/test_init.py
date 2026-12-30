@@ -47,17 +47,20 @@ async def test_setup_unload(hass, config_entry):
 
 
 @pytest.mark.parametrize(
-    ("error", "expected"),
+    ("error", "expected", "translation_key"),
     [
-        (CalmAuthError(), ConfigEntryState.SETUP_ERROR),
-        (CalmAPIError(), ConfigEntryState.SETUP_RETRY),
+        (CalmAuthError(), ConfigEntryState.SETUP_ERROR, "signin_expired"),
+        (CalmAPIError(), ConfigEntryState.SETUP_RETRY, "cannot_connect"),
     ],
 )
-async def test_setup_errors(hass, mock_client, config_entry, error, expected):
+async def test_setup_errors(
+    hass, mock_client, config_entry, error, expected, translation_key
+):
     """Request reauthentication for expired sessions and retry API outages."""
     mock_client.get_category_feed.side_effect = error
     assert not await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     assert config_entry.state is expected
+    assert config_entry.error_reason_translation_key == translation_key
     if isinstance(error, CalmAuthError):
         assert hass.config_entries.flow.async_progress_by_handler("calm")

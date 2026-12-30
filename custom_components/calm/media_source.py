@@ -40,7 +40,9 @@ class CalmMediaSource(MediaSource):
     async def async_browse_media(self, item: MediaSourceItem) -> BrowseMediaSource:
         """Offer Daily Calm in the media picker."""
         if item.identifier:
-            raise BrowseError("Unknown Calm folder")
+            raise BrowseError(
+                translation_domain=DOMAIN, translation_key="unknown_folder"
+            )
         return BrowseMediaSource(
             domain=DOMAIN,
             identifier=None,
@@ -65,15 +67,21 @@ class CalmMediaSource(MediaSource):
     async def async_resolve_media(self, item: MediaSourceItem) -> PlayMedia:
         """Fetch the latest session and resolve its audio at playback time."""
         if item.identifier != DAILY_MEDIA_ID:
-            raise Unresolvable("Unknown Calm media")
+            raise Unresolvable(
+                translation_domain=DOMAIN, translation_key="unknown_media"
+            )
         async with self._lock:
             entries = self.hass.config_entries.async_loaded_entries(DOMAIN)
             if not entries:
-                raise Unresolvable("Set up Calm before playing Daily Calm")
+                raise Unresolvable(
+                    translation_domain=DOMAIN, translation_key="not_set_up"
+                )
             entry: CalmConfigEntry = entries[0]
             runtime = entry.runtime_data
             if not runtime.is_current(entry):
-                raise Unresolvable("Calm sign-in is being updated. Try again")
+                raise Unresolvable(
+                    translation_domain=DOMAIN, translation_key="signin_updating"
+                )
             client = runtime.client
             try:
                 feed = await client.get_category_feed(HOME_FEED)
@@ -88,22 +96,36 @@ class CalmMediaSource(MediaSource):
                     None,
                 )
                 if daily is None:
-                    raise Unresolvable("Today's Daily Calm is not available")
+                    raise Unresolvable(
+                        translation_domain=DOMAIN, translation_key="daily_unavailable"
+                    )
                 if not is_available(daily):
-                    raise Unresolvable("Daily Calm is locked for this account")
+                    raise Unresolvable(
+                        translation_domain=DOMAIN, translation_key="daily_locked"
+                    )
                 guide, program = await client.get_guide(daily.guide_id)
                 if not is_available(guide, program):
-                    raise Unresolvable("Daily Calm is locked for this account")
+                    raise Unresolvable(
+                        translation_domain=DOMAIN, translation_key="daily_locked"
+                    )
                 asset = guide.audio_asset
                 if asset is None:
-                    raise Unresolvable("Daily Calm has no playable audio")
+                    raise Unresolvable(
+                        translation_domain=DOMAIN, translation_key="no_audio"
+                    )
                 return PlayMedia(asset.url, asset.content_type)
             except CalmAuthError:
                 if not runtime.is_current(entry):
-                    raise Unresolvable("Calm sign-in was updated. Try again") from None
+                    raise Unresolvable(
+                        translation_domain=DOMAIN, translation_key="signin_updated"
+                    ) from None
                 entry.async_start_reauth(self.hass)
-                raise Unresolvable("Sign in to Calm again") from None
+                raise Unresolvable(
+                    translation_domain=DOMAIN, translation_key="signin_required"
+                ) from None
             except CalmAPIError, HTTPError, TimeoutError:
-                raise Unresolvable("Unable to connect to Calm") from None
+                raise Unresolvable(
+                    translation_domain=DOMAIN, translation_key="cannot_connect"
+                ) from None
             finally:
                 async_store_credentials(self.hass, entry, runtime)

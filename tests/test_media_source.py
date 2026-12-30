@@ -100,8 +100,9 @@ async def test_missing_daily(loaded_calm, hass, mock_client):
     feed = daily_feed()
     feed.packs.pop()
     mock_client.get_category_feed.return_value = feed
-    with pytest.raises(Unresolvable, match="not available"):
+    with pytest.raises(Unresolvable) as err:
         await async_resolve_media(hass, DAILY_URI, target_media_player=None)
+    assert err.value.translation_key == "daily_unavailable"
     mock_client.get_guide.assert_not_awaited()
 
 
@@ -114,22 +115,25 @@ async def test_locked_daily(loaded_calm, hass, mock_client, locked_at):
         guide, program = mock_client.get_guide.return_value
         guide.is_unlocked = False
         program.is_unlocked = False
-    with pytest.raises(Unresolvable, match="locked"):
+    with pytest.raises(Unresolvable) as err:
         await async_resolve_media(hass, DAILY_URI, target_media_player=None)
+    assert err.value.translation_key == "daily_locked"
 
 
 async def test_no_audio(loaded_calm, hass, mock_client):
     """Do not hand a non-audio asset to the speaker."""
     guide, _ = mock_client.get_guide.return_value
     guide.assets = []
-    with pytest.raises(Unresolvable, match="no playable audio"):
+    with pytest.raises(Unresolvable) as err:
         await async_resolve_media(hass, DAILY_URI, target_media_player=None)
+    assert err.value.translation_key == "no_audio"
 
 
 async def test_expired_session(loaded_calm, hass, mock_client):
     """Open reauthentication when a session expires during playback."""
     mock_client.get_category_feed.side_effect = CalmAuthError()
-    with pytest.raises(Unresolvable, match="Sign in"):
+    with pytest.raises(Unresolvable) as err:
         await async_resolve_media(hass, DAILY_URI, target_media_player=None)
+    assert err.value.translation_key == "signin_required"
     await hass.async_block_till_done()
     assert hass.config_entries.flow.async_progress_by_handler("calm")

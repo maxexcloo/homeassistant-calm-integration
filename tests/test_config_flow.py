@@ -122,10 +122,15 @@ async def test_reauth_during_playback(
                 mock_client.get_category_feed.side_effect = reauth_before_feed_returns
             else:
                 await reauth()
-            with pytest.raises(Unresolvable, match="Calm sign-in"):
+            with pytest.raises(Unresolvable) as err:
                 await async_resolve_media(
                     hass, "media-source://calm/daily", target_media_player=None
                 )
+            assert err.value.translation_key == (
+                "signin_updated"
+                if playback_started_before_reauth
+                else "signin_updating"
+            )
             assert mock_client.get_category_feed.await_count == int(
                 playback_started_before_reauth
             )

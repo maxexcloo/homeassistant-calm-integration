@@ -1,6 +1,7 @@
 {
   "config": {
     "abort": {
+      "reauth_successful": "Calm was reconnected successfully.",
       "unique_id_mismatch": "Sign in with the same Calm account as before."
     },
     "error": {
@@ -24,6 +25,41 @@
         "description": "Enter your Calm email address and password.",
         "title": "Sign In to Calm"
       }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Unable to connect to Calm."
+    },
+    "daily_locked": {
+      "message": "Daily Calm is locked for this account."
+    },
+    "daily_unavailable": {
+      "message": "Today's Daily Calm is not available."
+    },
+    "no_audio": {
+      "message": "Daily Calm has no playable audio."
+    },
+    "not_set_up": {
+      "message": "Set up Calm before playing Daily Calm."
+    },
+    "signin_expired": {
+      "message": "Calm sign-in has expired."
+    },
+    "signin_required": {
+      "message": "Sign in to Calm again."
+    },
+    "signin_updated": {
+      "message": "Calm sign-in was updated. Try again."
+    },
+    "signin_updating": {
+      "message": "Calm sign-in is being updated. Try again."
+    },
+    "unknown_folder": {
+      "message": "Unknown Calm folder."
+    },
+    "unknown_media": {
+      "message": "Unknown Calm media."
     }
   }
 }
