@@ -11,7 +11,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.httpx_client import get_async_client
 from httpx import HTTPError
 
-from .const import CONF_CREDENTIALS, HOME_FEED
+from .const import CONF_CREDENTIALS, DOMAIN, HOME_FEED
 
 
 @dataclass
@@ -55,9 +55,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: CalmConfigEntry) -> bool
     try:
         await client.get_category_feed(HOME_FEED)
     except CalmAuthError:
-        raise ConfigEntryAuthFailed("Calm sign-in has expired") from None
+        raise ConfigEntryAuthFailed(
+            translation_domain=DOMAIN, translation_key="signin_expired"
+        ) from None
     except CalmAPIError, HTTPError, TimeoutError:
-        raise ConfigEntryNotReady("Unable to connect to Calm") from None
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN, translation_key="cannot_connect"
+        ) from None
     finally:
         async_store_credentials(hass, entry, runtime)
     return True
