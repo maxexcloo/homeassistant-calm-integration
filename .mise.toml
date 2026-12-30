@@ -3,4 +3,18 @@
 # Install the integration's runtime requirements from its manifest.
 [tasks."test:python"]
 description = "Run Python Tests"
-run = "uv run --no-project --python 3.14 --with-requirements requirements-test.txt $(jq -r '.requirements[] | \"--with=\" + .' custom_components/*/manifest.json) python -B -m pytest"
+run = '''
+#!/usr/bin/env python3
+import json
+import os
+import sys
+
+with open("custom_components/calm/manifest.json", encoding="utf-8") as file:
+    requirements = json.load(file)["requirements"]
+
+command = ["uv", "run", "--no-project", "--python", "3.14"]
+command += ["--with-requirements", "requirements-test.txt"]
+command += [f"--with={requirement}" for requirement in requirements]
+command += ["python", "-B", "-m", "pytest", *sys.argv[1:]]
+os.execvp(command[0], command)
+'''
